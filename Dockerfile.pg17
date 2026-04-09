@@ -1,0 +1,18 @@
+FROM timescale/timescaledb-ha:pg17
+
+# Switch to root to install PostGIS packages (if not already bundled)
+USER root
+
+# Install PostGIS 3 for PostgreSQL 17 (safe to run even if partially present)
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+        postgis \
+        postgresql-17-postgis-3 \
+        postgresql-17-postgis-3-scripts && \
+    rm -rf /var/lib/apt/lists/*
+
+# Copy init script to auto-enable extensions on first start
+COPY init-mobius4.sql /docker-entrypoint-initdb.d/init-mobius4.sql
+
+# Switch back to postgres user
+USER postgres

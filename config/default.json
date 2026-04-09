@@ -5,7 +5,7 @@
     "cse_id": "/Mobius4",
     "csebase_rn": "Mobius",
     "poa": [
-      "http://192.168.0.236:7599"
+      "http://10.2.16.116:7599"
     ],
     "registrar": {  
       "cse_type": 1,
@@ -69,20 +69,20 @@
     "port": 7580
   },
   "mqtt": {
-    "ip": "localhost",
+    "ip": "10.2.16.116",
     "port": 1883
   },
   "db": {
-    "user": "sm",
-    "host": "localhost",
+    "user": "root",
+    "host": "10.2.16.116",
     "name": "mobius4",
-    "pw": "keti1234",
-    "port": 5432
+    "pw": "toor",
+    "port": 5434
   },
   "length": {
     "timestamp": 20,
     "entity_id": 255,
-    "ri": 10,
+    "ri": 24,
     "pi": 255,
     "rn_random": 10,
     "rn": 20,

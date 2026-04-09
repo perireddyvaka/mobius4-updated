@@ -1,0 +1,74 @@
+services:
+  postgres-mobius4:
+    image: scrc123/mobius4-postgres:pg17
+    container_name: postgres-mobius4
+    restart: always
+    environment:
+      - POSTGRES_DB=mobius4
+      - POSTGRES_USER=root
+      - POSTGRES_PASSWORD=toor
+    volumes:
+      - mobius4-pg17-data:/home/postgres/pgdata/data
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U root -d mobius4"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mosquitto:
+    image: eclipse-mosquitto:2.0
+    container_name: mqtt_broker
+    restart: always
+    ports:
+      - "0.0.0.0:1885:1883"
+    volumes:
+      - ./mosquitto/config:/mosquitto/config
+      - mosquitto-data:/mosquitto/data
+      - mosquitto-log:/mosquitto/log
+    # ensure passwordfile exists in mounted config, then start mosquitto
+    command: sh -c "mkdir -p /mosquitto/data /mosquitto/log; if [ ! -f /mosquitto/config/mosquitto.conf ]; then printf '%s\n' 'persistence true' 'persistence_location /mosquitto/data/' 'log_dest file /mosquitto/log/mosquitto.log' '' 'listener 1883' 'allow_anonymous false' 'password_file /mosquitto/config/passwordfile' > /mosquitto/config/mosquitto.conf; fi; if [ ! -f /mosquitto/config/passwordfile ]; then mosquitto_passwd -c -b /mosquitto/config/passwordfile mobius mobiuspass; chown mosquitto:mosquitto /mosquitto/config/passwordfile || true; chmod 0644 /mosquitto/config/passwordfile || true; fi; exec mosquitto -c /mosquitto/config/mosquitto.conf"
+
+  mobius4-app:
+    image: scrc123/mobius4:latest
+    container_name: mobius4-app
+    restart: on-failure:5
+    ports:
+      - "7599:7599"
+      - "7580:7580"
+    environment:
+      # Database — points to the postgres service above
+      - DB_HOST=postgres-mobius4
+      - DB_PORT=5432
+      - DB_NAME=mobius4
+      - DB_USER=root
+      - DB_PASSWORD=toor
+
+      # MQTT broker — use the mosquitto service in this compose by default
+      - MQTT_IP=mosquitto
+      - MQTT_PORT=1883
+
+      # This node's identity — use CSE_TYPE=1 for IN-CSE (tenant or master)
+      - CSE_TYPE=${CSE_TYPE:-1}
+      - CSE_ID=${CSE_ID:-/TenantCSE}
+      - CSE_BASE_RN=${CSE_BASE_RN:-Mobius}
+      - CSE_ADMIN=${CSE_ADMIN:-SM}
+      - CSE_POA=["http://${SERVER_IP:-localhost}:7599"]
+      - HTTP_PORT=7599
+
+      # Master IN-CSE to register with (set these from your backend)
+      - REGISTRAR_IP=${REGISTRAR_IP:-localhost}
+      - REGISTRAR_PORT=${REGISTRAR_PORT:-7599}
+      - REGISTRAR_CSE_ID=${REGISTRAR_CSE_ID:-/Mobius4}
+      - REGISTRAR_BASE_RN=${REGISTRAR_BASE_RN:-Mobius}
+
+    depends_on:
+      - postgres-mobius4
+      - mosquitto
+    # start normally; mobius will retry DB/MQTT on its own until services are ready
+
+volumes:
+  mobius4-pg17-data:
+  mosquitto-data:
+  mosquitto-log:

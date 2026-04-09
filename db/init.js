@@ -5,7 +5,7 @@ const { generate_ri } = require('../cse/utils');
 const timestamp_format = config.get('cse.timestamp_format');
 const len = config.get('length');
 
-// PostgreSQL 연결 풀 생성
+// PostgreSQL 연결 풀 생성 (pool is used for the application DB)
 const pool = new Pool({
     user: config.get('db.user'),
     host: config.get('db.host'),
@@ -14,7 +14,76 @@ const pool = new Pool({
     port: config.get('db.port'),
 });
 
-// PostgreSQL 연결 테스트
+// helper: small delay
+function sleep(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+// Try to connect to a given pool
+async function tryConnectPool(aPool) {
+    try {
+        const client = await aPool.connect();
+        client.release();
+        return true;
+    } catch (err) {
+        return false;
+    }
+}
+
+// Ensure the target database exists; connect to the server 'postgres' DB as admin and create if missing.
+async function ensureDatabaseExists(retries = 10, delayMs = 2000) {
+    const dbName = config.get('db.name');
+    const adminConfig = {
+        user: config.get('db.user'),
+        host: config.get('db.host'),
+        database: 'postgres',
+        password: config.get('db.pw'),
+        port: config.get('db.port'),
+    };
+
+    for (let i = 0; i < retries; i++) {
+        const adminPool = new Pool(adminConfig);
+        try {
+            // wait until admin DB is reachable
+            const reachable = await tryConnectPool(adminPool);
+            if (!reachable) {
+                throw new Error('Postgres admin DB not reachable yet');
+            }
+
+            const client = await adminPool.connect();
+            try {
+                const res = await client.query('SELECT 1 FROM pg_database WHERE datname = $1', [dbName]);
+                if (res.rowCount === 0) {
+                    console.log(`Database '${dbName}' not found — creating it`);
+                    // create database with default settings
+                    await client.query(`CREATE DATABASE "${dbName}"`);
+                    console.log(`Database '${dbName}' created`);
+                } else {
+                    // exists
+                }
+                client.release();
+                await adminPool.end();
+                return true;
+            } catch (err) {
+                client.release();
+                await adminPool.end();
+                throw err;
+            }
+        } catch (err) {
+            await adminPool.end().catch(()=>{});
+            if (i < retries - 1) {
+                console.log(`ensureDatabaseExists: attempt ${i+1} failed: ${err.message}; retrying in ${delayMs}ms`);
+                await sleep(delayMs);
+                continue;
+            } else {
+                console.error('ensureDatabaseExists: giving up:', err);
+                throw err;
+            }
+        }
+    }
+}
+
+// PostgreSQL 연결 테스트 for application DB
 async function testConnection() {
     try {
         const client = await pool.connect();
@@ -30,6 +99,9 @@ async function testConnection() {
 // DB 초기화 함수
 exports.init_db = async function () {
     try {
+        // ensure the target database exists (create if missing)
+        await ensureDatabaseExists();
+
         // 먼저 연결 테스트
         const isConnected = await testConnection();
         if (!isConnected) {
@@ -228,8 +300,13 @@ async function create_tables(client) {
               mnm INTEGER,
               csy INTEGER DEFAULT 1,
               mid VARCHAR(${len.structured_res_id})[],
+              macp VARCHAR(${len.structured_res_id})[],
               gn VARCHAR(${len.str_token})
             );
+        `);
+        // add macp column if it was created before this fix
+        await client.query(`
+            ALTER TABLE grp ADD COLUMN IF NOT EXISTS macp VARCHAR(${len.structured_res_id})[];
         `);
 
         // create mrp table
@@ -494,7 +571,7 @@ async function create_cb(client) {
         // insert data into cb table
         await client.query(`
             INSERT INTO cb (ri, ty, sid, rn, pi, ct, lt, acpi, lbl, cst, csi, srt, srv, nl, poa, csz)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
         `, [
             cb_res.ri, cb_res.ty, cb_res.sid, cb_res.rn, cb_res.pi,
             cb_res.ct, cb_res.lt, cb_res.acpi, cb_res.lbl, cb_res.cst,

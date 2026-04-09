@@ -1,0 +1,32 @@
+{
+  "cse": {
+    "cse_type": "CSE_TYPE",
+    "cse_id": "CSE_ID",
+    "csebase_rn": "CSE_BASE_RN",
+    "admin": "CSE_ADMIN",
+    "poa": {
+      "__name": "CSE_POA",
+      "__format": "json"
+    },
+    "registrar": {
+      "ip": "REGISTRAR_IP",
+      "port": "REGISTRAR_PORT",
+      "cse_id": "REGISTRAR_CSE_ID",
+      "csebase_rn": "REGISTRAR_BASE_RN"
+    }
+  },
+  "http": {
+    "port": "HTTP_PORT"
+  },
+  "mqtt": {
+    "ip": "MQTT_IP",
+    "port": "MQTT_PORT"
+  },
+  "db": {
+    "host": "DB_HOST",
+    "port": "DB_PORT",
+    "name": "DB_NAME",
+    "user": "DB_USER",
+    "pw": "DB_PASSWORD"
+  }
+}

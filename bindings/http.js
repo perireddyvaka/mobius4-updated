@@ -48,22 +48,28 @@ if (server) {
   console.log("HTTP server is listening on port: " + config.http.port);
 }
 
-// https server setup
-const ca = fs.readFileSync("certs/ca.crt");
-const https_options = {
-  key: fs.readFileSync("certs/wdc.key"),
-  cert: fs.readFileSync("certs/wdc.crt"),
-  ca: [ca],
-  requestCert: true,
-  rejectUnauthorized: true,
-};
+// https server setup — only start if cert files are present
+const CERT_FILES = ["certs/ca.crt", "certs/wdc.key", "certs/wdc.crt"];
+const certsExist = CERT_FILES.every(f => {
+  try { fs.accessSync(f); return true; } catch { return false; }
+});
 
-const https_server = https
-  .createServer(https_options, app)
-  .listen(config.https.port);
-
-if (https_server) {
-  console.log("HTTPs server is listening on port: " + config.https.port);
+if (certsExist) {
+  const https_options = {
+    key: fs.readFileSync("certs/wdc.key"),
+    cert: fs.readFileSync("certs/wdc.crt"),
+    ca: [fs.readFileSync("certs/ca.crt")],
+    requestCert: true,
+    rejectUnauthorized: true,
+  };
+  const https_server = https
+    .createServer(https_options, app)
+    .listen(config.https.port);
+  if (https_server) {
+    console.log("HTTPs server is listening on port: " + config.https.port);
+  }
+} else {
+  console.log("HTTPs server skipped: cert files not found in certs/ directory");
 }
 
 // CRUD mapping for HTTP / HTTPs server

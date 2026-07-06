@@ -83,6 +83,10 @@
       "maxAttempts": 0
     }
   },
+  "coap": {
+    "enabled": true,
+    "port": 5683
+  },
   "db": {
     "user": "sm",
     "host": "localhost",

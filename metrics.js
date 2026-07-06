@@ -37,6 +37,11 @@ if (!enabled) {
         help: 'Total MQTT messages received',
     });
 
+    exports.coapRequestsTotal = new client.Counter({
+        name: 'coap_requests_total',
+        help: 'Total number of CoAP requests received'
+    });
+
     const resourcesCreatedTotal = new client.Counter({
         name: 'mobius4_resources_created_total',
         help: 'Total oneM2M resources created',

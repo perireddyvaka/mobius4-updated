@@ -3,6 +3,7 @@ const config = require("config");
 
 const logger = require("../logger").child({ module: "noti" });
 const mqtt = require("../bindings/mqtt");
+const coap = require("../bindings/coap"); 
 const SUB = require('../models/sub-model');
 const AE = require('../models/ae-model');
 
@@ -87,6 +88,7 @@ async function send_a_noti(sub_res, event_obj, notificationEventType) {
     for (noti_target of sub_res.nu) {
         if (noti_target.indexOf("http") == 0) http_noti(noti_target, sgn);
         else if (noti_target.indexOf("mqtt") == 0) mqtt_noti(noti_target, sgn);
+        else if (noti_target.indexOf("coap") == 0) coap_noti(noti_target, sgn);
         else {
             // last case: nu represents the ID of an <AE> resource
             const { get_to_info } = require('./reqPrim');
@@ -99,6 +101,7 @@ async function send_a_noti(sub_res, event_obj, notificationEventType) {
                     let result = null;
                     if (url.indexOf("http") == 0) result = await http_noti(url, sgn);
                     else if (url.indexOf("mqtt") == 0) result = await mqtt_noti(url, sgn);
+                    else if (url.indexOf("coap") == 0) result = await coap_noti(url, sgn);
 
                     // if the notification is sent successfully, stop the loop
                     if (result === true) break;
@@ -126,6 +129,7 @@ async function send_sub_del_noti(sub_res) {
     
     if (subscriberURI.indexOf("http") == 0) http_noti(subscriberURI, sgn);
     else if (subscriberURI.indexOf("mqtt") == 0) mqtt_noti(subscriberURI, sgn);
+    else if (subscriberURI.indexOf("coap") == 0) coap_noti(subscriberURI, sgn);
     else {
         // last case: subscriberURI represents the ID of an <AE> resource, not a HTTP/MQTT URL
         const { get_to_info } = require('./reqPrim');
@@ -138,6 +142,7 @@ async function send_sub_del_noti(sub_res) {
                 let result = null;
                 if (url.indexOf("http") == 0) result = await http_noti(url, sgn);
                 else if (url.indexOf("mqtt") == 0) result = await mqtt_noti(url, sgn);
+                else if (url.indexOf("coap") == 0) result = await coap_noti(url, sgn);
 
                 // if the notification is sent successfully, stop the loop
                 if (result === true) break;
@@ -207,6 +212,23 @@ async function mqtt_noti(noti_target, sgn) {
     const result = await mqtt.mqtt_transmitter(topic, req_prim);
     if (result === false) {
         logger.warn({ target: noti_target, topic }, 'mqtt notification delivery failed');
+        return false;
+    }
+    return true;
+}
+async function coap_noti(noti_target, sgn) {
+    const { generate_ri } = require('./utils');
+
+    const req_prim = {
+        fr:  config.cse.cse_id,
+        rqi: 'coap-noti-' + generate_ri(),
+        op:  5,   // NOTIFY
+        pc:  sgn,
+    };
+
+    const result = await coap.coap_transmitter(noti_target, req_prim);
+    if (result === false) {
+        logger.warn({ target: noti_target }, 'coap notification delivery failed');
         return false;
     }
     return true;

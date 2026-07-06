@@ -6,6 +6,7 @@ require('dotenv').config();
 const logger = require('./logger');
 const db = require('./db/init');
 const mqtt = require('./bindings/mqtt');
+const coap = require('./bindings/coap');
 
 const config = require('config');
 
@@ -44,6 +45,7 @@ async function main() {
 
     // start mqtt client
     await mqtt.init_client();
+    await coap.init_server(); 
 
     // start CSE registration if this is MN-CSE or ASN-CSE
     if (config.cse.cse_type === 2 || config.cse.cse_type === 3) {
@@ -87,6 +89,9 @@ async function shutdown(signal) {
 
         // 3. MQTT 연결 해제
         await mqtt.disconnect();
+
+        // CoAP 서버 종료
+        await coap.disconnect();
 
         // 4. DB 커넥션 종료
         const sequelize = require('./db/sequelize');
